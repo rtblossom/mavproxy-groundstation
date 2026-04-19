@@ -1,0 +1,7 @@
+target
+.git
+.gitignore
+*.md
+notes.txt
+phase1.txt
+.env

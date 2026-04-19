@@ -1,0 +1,61 @@
+[package]
+name = "mavproxy-collector"
+version = "0.1.0"
+edition = "2021"
+description = "MAVLink collector that ingests UDP telemetry from MAVProxy and forwards it to ClickHouse with durable SQLite fallback"
+license = "Apache-2.0"
+
+[lib]
+name = "mavproxy_collector"
+path = "src/lib.rs"
+
+[[bin]]
+name = "collector"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+
+# MAVLink
+mavlink = { version = "0.13", default-features = false, features = ["std", "ardupilotmega", "serde"] }
+
+# ClickHouse (native TCP, typed rows, compression)
+clickhouse = { version = "0.13", features = ["lz4", "time"] }
+
+# SQLite
+rusqlite = { version = "0.32", features = ["bundled", "chrono", "blob"] }
+rusqlite_migration = "1"
+
+# Config
+figment = { version = "0.10", features = ["toml", "env"] }
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Errors
+thiserror = "1"
+anyhow = "1"
+
+# CLI
+clap = { version = "4", features = ["derive"] }
+
+# Time / misc
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
+url = "2"
+base64 = "0.22"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+mavlink = { version = "0.13", default-features = false, features = ["std", "ardupilotmega", "serde"] }

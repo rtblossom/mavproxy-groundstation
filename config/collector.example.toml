@@ -1,0 +1,44 @@
+# Example collector configuration.
+# Override any value via env: APP__SECTION__KEY (e.g. APP__CLICKHOUSE__URL).
+
+[identity]
+ground_station_id = "gs-lab-01"
+vehicle_id        = "uav-7"
+flight_id         = "flight-auto"
+
+[udp]
+bind              = "127.0.0.1:14550"
+recv_buffer_bytes = 2097152
+channel_capacity  = 8192
+
+[decode]
+dialect = "ardupilotmega"
+
+[sqlite]
+path = "/var/lib/collector/queue.db"
+
+[clickhouse]
+url               = "http://127.0.0.1:8123"
+database          = "telemetry"
+# user / password must come from env: CH_USER, CH_PASSWORD
+compression       = "lz4"
+batch_size        = 1000
+flush_interval_ms = 250
+insert_timeout_ms = 5000
+
+[health]
+unhealthy_after_failures = 3
+cooldown_ms              = 15000
+
+[replay]
+workers          = 1
+claim_batch_size = 1000
+max_retries      = 10
+backoff_min_ms   = 500
+backoff_max_ms   = 60000
+requeue_interval_ms = 60000
+
+[observability]
+log_format            = "json"
+log_level             = "info"
+stats_log_interval_ms = 10000

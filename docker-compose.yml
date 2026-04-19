@@ -1,0 +1,69 @@
+services:
+  collector:
+    build: .
+    image: mavproxy-collector:latest
+    restart: unless-stopped
+    ports:
+      - "14550:14550/udp"
+    volumes:
+      - collector_queue:/var/lib/collector
+    environment:
+      # ClickHouse target — override for your deployment.
+      APP__CLICKHOUSE__URL: "${CLICKHOUSE_URL:-https://clickhouse.notmycloudkube.net}"
+      APP__CLICKHOUSE__DATABASE: "${CLICKHOUSE_DB:-vehicle}"
+      CH_USER: "${CH_USER:-default}"
+      CH_PASSWORD: "${CH_PASSWORD:-}"
+
+      # Identity — required.
+      APP__IDENTITY__GROUND_STATION_ID: "${GROUND_STATION_ID:-gs-lab-01}"
+      APP__IDENTITY__VEHICLE_ID: "${VEHICLE_ID:-uav-7}"
+      APP__IDENTITY__FLIGHT_ID: "${FLIGHT_ID:-flight-auto}"
+
+      # Bind inside container to all interfaces so the published port works.
+      APP__UDP__BIND: "0.0.0.0:14550"
+
+      # Point SQLite at the persistent volume.
+      APP__SQLITE__PATH: "/var/lib/collector/queue.db"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/collector", "--check-config", "/etc/collector/config.toml"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  mavproxy:
+    build: ./mavproxy
+    image: mavproxy:latest
+    restart: unless-stopped
+    depends_on:
+      - collector
+    environment:
+      # Where MAVProxy reads MAVLink frames FROM (the autopilot / SITL / serial).
+      # Examples:
+      #   udpin:0.0.0.0:14551          — listen for UDP frames from an autopilot
+      #   tcp:host.docker.internal:5760 — connect to ArduPilot SITL running on the host
+      #   /dev/ttyUSB0                  — serial device (requires `devices:` below)
+      MAVPROXY_MASTER: "${MAVPROXY_MASTER:-udpin:0.0.0.0:14551}"
+      # Forward every frame to the collector over the compose network.
+      MAVPROXY_OUT: "udpout:collector:14550"
+      # Extra mavproxy.py flags, space-separated (e.g. "--mav20 --source-system=255").
+      MAVPROXY_EXTRA: "${MAVPROXY_EXTRA:-}"
+    # If MAVPROXY_MASTER is udpin:*, expose the port so an external autopilot can reach it.
+    ports:
+      - "14551:14551/udp"
+    # Uncomment to pass a serial device into the container:
+    # devices:
+    #   - "/dev/ttyUSB0:/dev/ttyUSB0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  collector_queue: {}
